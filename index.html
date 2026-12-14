@@ -36,6 +36,8 @@ input[type=number],input[type=text],input[type=datetime-local]{background:#000;c
 .wrow{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
 .wrow:first-child{border-top:0;padding-top:0}
 body[data-mode=slot] [data-only=wheel],body[data-mode=wheel] [data-only=slot]{display:none}
+body[data-kind=num] [data-kind=people],body[data-kind=people] [data-kind=num]{display:none}
+.range{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .file{display:block;border:2px dashed var(--mute);border-radius:10px;padding:14px;text-align:center;position:relative}
 .file input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}
 textarea{width:100%;min-height:84px;resize:vertical;background:#000;color:#f1f1e4;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px Archivo,Arial,sans-serif}
@@ -110,12 +112,22 @@ body.rec #showPanel{display:block}
 @media(max-width:700px){.app{flex-direction:column-reverse;align-items:center}.panel{width:min(100%,520px)}}
 </style>
 </head>
-<body data-mode="wheel">
+<body data-mode="wheel" data-kind="people">
 
 <section id="setup" class="setup">
   <div class="top">
     <div><h1>Eina de sorteig</h1><p>Configura-ho tot abans de crear la gravació.</p></div>
     <button class="ghost" id="preset">Carrega l'exemple de la Cursa de Quintos</button>
+  </div>
+
+  <div class="card">
+    <h2>Què vols sortejar?</h2>
+    <div class="seg" id="kSeg">
+      <button data-k="people" aria-pressed="true">Participants</button>
+      <button data-k="num" aria-pressed="false">Números</button>
+    </div>
+    <small data-kind="people">Noms carregats des d'un fitxer o escrits a mà.</small>
+    <small data-kind="num">Un número a l'atzar dins d'un interval, per exemple per sortejar dorsals o butlletes.</small>
   </div>
 
   <div class="card">
@@ -170,9 +182,9 @@ body.rec #showPanel{display:block}
 
   <div class="card">
     <h2>Regles del sorteig</h2>
-    <div class="sw2"><div><b>Permetre més d'una participació per usuari</b><small>Si està desactivat, cada nom compta una sola vegada encara que aparegui a diverses files o a la llista addicional.</small></div>
+    <div class="sw2" data-kind="people"><div><b>Permetre més d'una participació per usuari</b><small>Si està desactivat, cada nom compta una sola vegada encara que aparegui a diverses files o a la llista addicional.</small></div>
       <button class="tog" id="tMulti" role="switch" aria-checked="true" aria-label="Més d'una participació per usuari"></button></div>
-    <div class="sw2"><div><b>Permetre que una mateixa persona guanyi més d'un cop</b><small>Si està desactivat, ningú pot guanyar dues rodes en el mateix sorteig.</small></div>
+    <div class="sw2"><div><b data-kind="people">Permetre que una mateixa persona guanyi més d'un cop</b><b data-kind="num">Permetre que un mateix número surti més d'un cop</b><small data-kind="people">Si està desactivat, ningú pot guanyar dues rodes en el mateix sorteig.</small><small data-kind="num">Si està desactivat, cada roda dona un número diferent en el mateix sorteig.</small></div>
       <button class="tog" id="tWin" role="switch" aria-checked="false" aria-label="Guanyar més d'un cop"></button></div>
   </div>
 
@@ -188,7 +200,19 @@ body.rec #showPanel{display:block}
     <div id="cpEdge"></div>
   </div>
 
-  <div class="card">
+  <div class="card" data-kind="num">
+    <h2>Números</h2>
+    <div class="range">
+      <label class="fld">Número inicial
+        <input type="number" id="nFrom" value="1" step="1"></label>
+      <label class="fld">Número final
+        <input type="number" id="nTo" value="100" step="1"></label>
+    </div>
+    <small>Tots dos números entren al sorteig. Cada número té la mateixa probabilitat de sortir.</small>
+    <div class="stats"><div><b id="sN">100</b>números al sorteig</div></div>
+  </div>
+
+  <div class="card" data-kind="people">
     <h2>Participants</h2>
     <label class="file"><input type="file" id="data" accept=".csv,.tsv,.txt,.json,.xlsx,.xls">Puja un fitxer CSV, Excel o JSON</label>
     <small>El fitxer ha de tenir dues columnes: <b>nom</b> i <b>data</b>. Per defecte, cada fila és una participació (ho pots canviar a «Regles del sorteig»). Les dates en format dia/mes/any s'interpreten amb el dia primer.</small>
@@ -221,7 +245,7 @@ body.rec #showPanel{display:block}
     </aside>
     <main class="stage" id="stage">
       <div class="head"><img id="hl" alt=""><h1 id="ht"></h1></div>
-      <div class="counts"><span><b id="cE">0</b>participacions</span><span><b id="cU">0</b>participants únics</span></div>
+      <div class="counts"><span><b id="cE">0</b><span id="cEl">participacions</span></span><span><b id="cU">0</b><span id="cUl">participants únics</span></span></div>
       <div class="slots" id="slots"></div>
       <div class="go"><button id="spin">Sorteja</button></div>
     </main>
@@ -272,7 +296,7 @@ const mix=(a,b)=>toHex(rgb(a).map((v,i)=>(v+rgb(b)[i])/2));
 /* ---------- estat de la configuració ---------- */
 const TYPICAL=["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#ec407a","#9e9e9e"];
 const S={title:"",logo:null,circ:true,bg:"#000000",mode:"wheel",n:2,names:["","","","",""],sp:[1,1,1,1,1],
-  dur:8,stripes:72,vis:5,sn:3,slice:["#eceb21","#1a1a1a","#f1f1e4","#8d8d80"],edgeAuto:true,edge:"#ffffff",max:"",at:false,multi:true,multiWin:false,accentAuto:true,accent:"#eceb21",anim:"confetti"};
+  dur:8,stripes:72,vis:5,sn:3,slice:["#eceb21","#1a1a1a","#f1f1e4","#8d8d80"],edgeAuto:true,edge:"#ffffff",max:"",at:false,multi:true,multiWin:false,accentAuto:true,accent:"#eceb21",anim:"confetti",kind:"people",from:1,to:100};
 let logoCols=[],rowsData=[],fileName="",pickers=[];
 
 function colorPicker(host,get,set){
@@ -301,6 +325,9 @@ for(let i=0;i<4;i++){const d=document.createElement("div");d.dataset.i=i;$("#sCo
 
 function seg(sel,cb){$(sel).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;[...$(sel).children].forEach(x=>x.setAttribute("aria-pressed",x===b));cb(b,[...$(sel).children].indexOf(b))})}
 seg("#modes",b=>{S.mode=b.dataset.m;document.body.dataset.mode=S.mode});
+seg("#kSeg",b=>{S.kind=b.dataset.k;document.body.dataset.kind=S.kind;refresh()});
+$("#nFrom").oninput=e=>{S.from=e.target.value;refresh()};
+$("#nTo").oninput=e=>{S.to=e.target.value;refresh()};
 seg("#nSeg",(b,i)=>{S.n=i+1;renderRows()});
 const ANIMS=["confetti","fireworks","sparks"];
 seg("#aSeg",(b,i)=>{S.anim=ANIMS[i]});
@@ -334,7 +361,9 @@ function syncUI(){
   $("#accAuto").checked=S.accentAuto;$("#cpAcc").classList.toggle("off",S.accentAuto);$("#edgeAuto").checked=S.edgeAuto;$("#cpEdge").classList.toggle("off",S.edgeAuto);
   $("#max").value=S.max;$("#at").checked=S.at;$("#tMulti").setAttribute("aria-checked",S.multi);$("#tWin").setAttribute("aria-checked",S.multiWin);
   $("#dur").value=S.dur;$("#stripes").value=S.stripes;$("#vis").value=S.vis;
-  S.mode=S.mode;document.body.dataset.mode=S.mode;
+  S.mode=S.mode;document.body.dataset.mode=S.mode;document.body.dataset.kind=S.kind;
+  $("#nFrom").value=S.from;$("#nTo").value=S.to;
+  [...$("#kSeg").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.k==S.kind));
   [...$("#modes").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m==S.mode));
   [...$("#nSeg").children].forEach((b,i)=>b.setAttribute("aria-pressed",i==S.n-1));
   [...$("#sSeg").children].forEach((b,i)=>b.setAttribute("aria-pressed",i==S.sn-2));
@@ -342,7 +371,7 @@ function syncUI(){
   syncSlices();renderRows();syncLogo();refreshPickers();refresh();
 }
 $("#preset").onclick=()=>{
-  Object.assign(S,{title:"Sorteig de dorsals",circ:true,bg:"#000000",n:2,names:["La Ben Parida","La Popular","","",""],
+  Object.assign(S,{kind:"people",title:"Sorteig de dorsals",circ:true,bg:"#000000",n:2,names:["La Ben Parida","La Popular","","",""],
     sn:3,slice:["#eceb21","#171717","#f1f1e4","#8d8d80"],edgeAuto:false,edge:"#eceb21",accentAuto:true,max:"2026-11-10T23:59"});
   setLogo(PRESET_LOGO);
 };
@@ -487,7 +516,19 @@ function storyList(){
 }
 let base=[];
 const dedupe=a=>{const s=new Set();return a.filter(x=>{const k=key(x);if(s.has(k))return false;s.add(k);return true})};
-const entries=()=>{const r=base.concat(storyList());return S.multi?r:dedupe(r)};
+const MAXN=1e5;
+function numRange(){
+  const a=String(S.from).trim(),b=String(S.to).trim();
+  if(!/^-?\d+$/.test(a)||!/^-?\d+$/.test(b))return{err:"Escriu dos números enters."};
+  const x=+a,y=+b;
+  if(y<=x)return{err:"El número final ha de ser més gran que l'inicial."};
+  if(y-x+1>MAXN)return{err:"L'interval pot tenir com a màxim "+MAXN.toLocaleString("ca")+" números."};
+  return{a:x,b:y,n:y-x+1};
+}
+const entries=()=>{
+  if(S.kind=="num"){const r=numRange();return r.err?[]:Array.from({length:r.n},(_,i)=>String(r.a+i))}
+  const r=base.concat(storyList());return S.multi?r:dedupe(r);
+};
 function refresh(){
   const lim=S.max?new Date(S.max).getTime():NaN;let late=0,nod=0;base=[];
   for(const r of rowsData){
@@ -498,6 +539,7 @@ function refresh(){
   $("#status").innerHTML=fileName
     ?`<b>${fileName.replace(/</g,"&lt;")}</b><br>${rowsData.length} files llegides, ${base.length} dins de termini.`+(late?`<br>Descartades per data posterior al límit: ${late}.`:"")+(nod?`<br>Sense data vàlida (comptades igualment): ${nod}.`:"")+(dups?`<br>Participacions repetides ignorades: ${dups}.`:"")
     :"Encara no has carregat cap fitxer.";
+  if(S.kind=="num"){const r=numRange();$("#sN").textContent=r.err?"–":r.n.toLocaleString("ca");$("#err").textContent=r.err||"";return}
   const a=entries();$("#sE").textContent=a.length;$("#sU").textContent=new Set(a.map(key)).size;$("#err").textContent="";
 }
 
@@ -511,13 +553,15 @@ const DEMO=Array.from({length:30},(_,i)=>"Participant "+(i+1));
 $("#create").onclick=()=>build(false);
 $("#preview").onclick=()=>build(true);
 function build(preview){
+  const num=S.kind=="num";
+  if(num){const r=numRange();if(r.err){$("#err").textContent=r.err;return}}
   let all=entries(),demo=false;
   if(!all.length){
     if(!preview){$("#err").textContent="No hi ha cap participant. Puja un fitxer o afegeix participants.";return}
     all=DEMO.slice();demo=true;
   }
   $("#pvNote").hidden=!demo;
-  cfg=JSON.parse(JSON.stringify(S));
+  cfg=JSON.parse(JSON.stringify(S));if(num)cfg.at=false;
   cfg.dur=clamp(+cfg.dur||8,2,60);cfg.stripes=clamp(Math.round(+cfg.stripes||72),8,360);cfg.stripes-=cfg.stripes%2;
   let v=clamp(Math.round(+cfg.vis||5),3,9);if(v%2==0)v--;cfg.vis=v;
   cfg.sp=cfg.sp.map(x=>clamp(+x||1,.3,3));
@@ -541,7 +585,8 @@ function build(preview){
     w.tk.style.color=T.ink;
     w.seq=Array.from({length:2*C+1},()=>pick(w));W.push(w);
   }
-  $("#cE").textContent=all.length;$("#cU").textContent=new Set(all.map(key)).size;
+  if(num){const r=numRange();$("#cE").textContent=r.n.toLocaleString("ca");$("#cEl").textContent="números";$("#cU").textContent=r.a+"–"+r.b;$("#cUl").textContent="interval"}
+  else{$("#cE").textContent=all.length;$("#cEl").textContent="participacions";$("#cU").textContent=new Set(all.map(key)).size;$("#cUl").textContent="participants únics"}
   $("#winners").innerHTML="<small>Encara no s'ha sortejat.</small>";
   $("#spin").textContent="Sorteja";$("#spin").disabled=false;
   $("#setup").hidden=true;$("#draw").hidden=false;scrollTo(0,0);
@@ -570,9 +615,11 @@ function drawWheel(w){
     g.beginPath();g.moveTo(R,R);g.arc(R,R,Ro,-Math.PI/2+i*a,-Math.PI/2+(i+1)*a+(m>1?.002:0));
     g.closePath();g.fillStyle=cols[i];g.fill();
   }
-  const fs=Math.min(15*size/560,a*(R-30)*.55);
+  const num=cfg.kind=="num";
+  /* els números són curts: poden ser molt més grans que els noms */
+  const fs=num?Math.min(size*.085,a*(R-lw)*.7):Math.min(15*size/560,a*(R-30)*.55);
   if(!big&&fs>=6.5){
-    g.font=`600 ${fs}px Archivo,Arial,sans-serif`;g.textBaseline="middle";g.textAlign="right";
+    g.font=num?`${fs}px "Archivo Black",Impact,sans-serif`:`600 ${fs}px Archivo,Arial,sans-serif`;g.textBaseline="middle";g.textAlign="right";
     for(let i=0;i<n;i++){
       let t=lbl(w.e[i]);if(t.length>20)t=t.slice(0,19)+"…";
       g.save();g.translate(R,R);g.rotate(-Math.PI/2+(i+.5)*a);
