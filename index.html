@@ -83,15 +83,16 @@ textarea{width:100%;min-height:84px;resize:vertical;background:#000;color:#f1f1e
 .head{height:9cqh;display:flex;align-items:center;gap:3cqw}
 .head img{height:8.4cqh;width:8.4cqh;object-fit:cover;flex:none}
 .circ{border-radius:50%}
-.head h1{margin:0;font:6.2cqw/1.05 "Archivo Black",Impact,sans-serif;color:var(--accent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.head h1{margin:0;min-width:0;flex:1;font:6.2cqw/1.05 "Archivo Black",Impact,sans-serif;color:var(--accent)}
 .counts{height:5cqh;display:flex;align-items:center;justify-content:center;gap:6cqw;font-size:3.4cqw;color:var(--mute2);white-space:nowrap}
 .counts b{font:4.8cqw "Archivo Black",Impact,sans-serif;color:var(--accent);margin-right:1cqw}
 .slots{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:0 2cqw}
 .slots.odd .slot:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 1cqw)}
 .slot{container-type:size;min-height:0;display:flex;flex-direction:column}
-.row{height:min(calc(11cqw*var(--k,1)),22cqh);flex:none;display:flex;align-items:center;justify-content:space-between;gap:2cqw}
-.row .t{font:min(calc(4.8cqw*var(--k,1)),9cqh)/1 "Archivo Black",Impact,sans-serif;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tk{font:600 min(calc(4.4cqw*var(--k,1)),8cqh)/1 Archivo,Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.8cqh calc(2.5cqw*var(--k,1));border-radius:999px;min-width:0;flex:none;max-width:60%}
+/* títol a sobre i guanyador a sota; la mida de la lletra s'ajusta amb JS perquè cap text no es talli */
+.row{--tf:min(calc(4.8cqw*var(--k,1)),9cqh);--kf:min(calc(4.4cqw*var(--k,1)),8cqh);height:calc(var(--tf) + var(--kf) + 2.6cqh);flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqh;text-align:center}
+.row .t{font:var(--tf)/1 "Archivo Black",Impact,sans-serif;color:var(--accent);white-space:nowrap;max-width:100%}
+.tk{font:600 var(--kf)/1 Archivo,Arial,sans-serif;white-space:nowrap;padding:.8cqh calc(2.5cqw*var(--k,1));border-radius:999px;flex:none;max-width:100%;box-sizing:border-box}
 .tk.won{background:var(--accent);color:var(--onaccent);font-family:"Archivo Black",Impact,sans-serif}
 .disp{flex:1;min-height:0;container-type:size;display:flex;justify-content:center;align-items:center}
 .wheelwrap{position:relative;height:min(94cqh,100cqw);aspect-ratio:1;margin-top:4cqh}
@@ -594,7 +595,38 @@ function build(preview){
 }
 $("#back").onclick=()=>{if(spinning)return;document.body.classList.remove("rec");$("#draw").hidden=true;$("#setup").hidden=false};
 
-const draw=()=>W.forEach(w=>cfg.mode=="wheel"?drawWheel(w):drawReel(w));
+/* cap text no es talla: si no hi cap, es redueix la mida de la lletra */
+function fitW(el,maxW){
+  el.style.fontSize="";
+  for(let i=0;i<4;i++){
+    const sw=el.scrollWidth;if(!maxW||sw<=maxW+.5)return;
+    const cs=getComputedStyle(el),pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),fs=parseFloat(cs.fontSize);
+    el.style.fontSize=fs*Math.max(.05,(maxW-pad)/Math.max(1,sw-pad))*.98+"px";
+  }
+}
+function fitHead(){
+  const h=$("#ht"),box=h.parentElement;h.style.fontSize="";
+  for(let i=0;i<40&&(h.scrollHeight>box.clientHeight+.5||h.scrollWidth>h.clientWidth+.5);i++)
+    h.style.fontSize=parseFloat(getComputedStyle(h).fontSize)*.93+"px";
+}
+let measureCtx;
+function longest(w){
+  const g=measureCtx||(measureCtx=document.createElement("canvas").getContext("2d"));
+  g.font='600 100px Archivo,Arial,sans-serif';
+  let best="",bw=-1;for(const x of new Set(w.e)){const t=lbl(x),m=g.measureText(t).width;if(m>bw){bw=m;best=t}}
+  return best;
+}
+/* mentre gira, la mida és la del nom més llarg, perquè la lletra no salti a cada nom */
+function fitTk(w){
+  const max=w.tk.parentElement.clientWidth;
+  if(w.tk.classList.contains("won")||!max)return fitW(w.tk,max);
+  const t=w.tk.textContent;w.tk.textContent=w.long||(w.long=longest(w));fitW(w.tk,max);w.tk.textContent=t;
+}
+function fitLabels(){
+  fitHead();
+  W.forEach(w=>{const t=w.tk.parentElement.querySelector(".t");fitW(t,t.parentElement.clientWidth);if(cfg.mode=="wheel")fitTk(w)});
+}
+const draw=()=>{fitLabels();W.forEach(w=>cfg.mode=="wheel"?drawWheel(w):drawReel(w))};
 function drawWheel(w){
   const cv=w.wc,size=cv.parentElement.clientWidth,dpr=Math.min(devicePixelRatio||1,2.5);
   if(!size)return;
@@ -620,10 +652,14 @@ function drawWheel(w){
   const fs=num?Math.min(size*.085,a*(R-lw)*.7):Math.min(15*size/560,a*(R-30)*.55);
   if(!big&&fs>=6.5){
     g.font=num?`${fs}px "Archivo Black",Impact,sans-serif`:`600 ${fs}px Archivo,Arial,sans-serif`;g.textBaseline="middle";g.textAlign="right";
+    /* espai entre la vora i el logo central: els noms llargs s'hi encongeixen en lloc de tallar-se */
+    const x0=R-lw-size*.03,room=x0-(cfg.logo?size*.11:size*.04);
     for(let i=0;i<n;i++){
-      let t=lbl(w.e[i]);if(t.length>20)t=t.slice(0,19)+"…";
-      g.save();g.translate(R,R);g.rotate(-Math.PI/2+(i+.5)*a);
-      g.fillStyle=onColor(cols[i]);g.fillText(t,R-lw-size*.03,0);g.restore();
+      const t=lbl(w.e[i]);g.save();
+      const tw=g.measureText(t).width;
+      if(tw>room){const s=room/tw;g.font=num?`${fs*s}px "Archivo Black",Impact,sans-serif`:`600 ${fs*s}px Archivo,Arial,sans-serif`}
+      g.translate(R,R);g.rotate(-Math.PI/2+(i+.5)*a);
+      g.fillStyle=onColor(cols[i]);g.fillText(t,x0,0);g.restore();
     }
   }
   g.lineWidth=lw;g.strokeStyle=T.edge;g.beginPath();g.arc(R,R,Ro,0,TAU);g.stroke();
@@ -670,7 +706,7 @@ function spin(){
   });
   const win=W.map((w,k)=>w.e[idx[k]]);
   W.forEach((w,k)=>{
-    w.tk.classList.remove("won");w.tk.textContent="";w.tk.style.color=T.ink;
+    w.tk.classList.remove("won");w.tk.textContent="";w.tk.style.color=T.ink;if(wheel)fitTk(w);
     if(wheel){
       const a=TAU/w.e.length,target=-((idx[k]+.5+(rndf()-.5)*.8)*a),cur=w.angle%TAU;
       w.start=w.angle;
@@ -698,7 +734,7 @@ function spin(){
 }
 function finish(win,wheel){
   spinning=false;$("#spin").disabled=false;$("#spin").textContent="Torna a sortejar";
-  if(wheel)W.forEach((w,k)=>{w.tk.textContent=lbl(win[k]);w.tk.classList.add("won");w.tk.style.color=""});
+  if(wheel)W.forEach((w,k)=>{w.tk.textContent=lbl(win[k]);w.tk.classList.add("won");w.tk.style.color="";fitTk(w)});
   else{W.forEach(w=>{w.seq=w.seq.slice(w.L,w.L+2*C+1);w.pos=C});draw()}
   $("#winners").innerHTML=win.map((x,k)=>`<div class="win"><span>${nm(k).replace(/</g,"&lt;")}</span><b>${lbl(x).replace(/</g,"&lt;")}</b></div>`).join("");
   celebrate();
